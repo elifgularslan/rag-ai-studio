@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAG-AI Studio — Vector DB &amp; Local LLM Platform</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+            <path d="M2 17l10 5 10-5"></path>
+            <path d="M2 12l10 5 10-5"></path>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">RAG-AI Studio</div>
+          <div class="brand-subtitle">Docling · ChromaDB · Llama 3.2</div>
+        </div>
+      </div>
+
+      <!-- System Health Card -->
+      <section class="sidebar-card status-card" id="statusCard">
+        <div class="card-row">
+          <span class="card-label">Ollama Engine</span>
+          <span class="status-pill" id="ollamaPill">
+            <span class="status-dot"></span>
+            <span id="ollamaPillText">Checking...</span>
+          </span>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <span class="stat-value" id="statDocs">0</span>
+            <span class="stat-label">Documents</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-value" id="statChunks">0</span>
+            <span class="stat-label">Vectors</span>
+          </div>
+        </div>
+        <div class="model-warning hidden" id="modelWarning"></div>
+      </section>
+
+      <!-- Upload Zone -->
+      <section class="sidebar-section">
+        <div class="section-header">
+          <span>Knowledge Base</span>
+          <button class="icon-btn" id="refreshBtn" title="Refresh status &amp; documents" aria-label="Refresh">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <polyline points="1 20 1 14 7 14"></polyline>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+            </svg>
+          </button>
+        </div>
+
+        <label class="dropzone" id="dropzone" for="pdfInput">
+          <input type="file" id="pdfInput" accept=".pdf,application/pdf" hidden />
+          <div class="dropzone-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+          </div>
+          <div class="dropzone-title">Upload PDF Document</div>
+          <div class="dropzone-sub">Drag &amp; drop or click to ingest</div>
+        </label>
+
+        <!-- Live Ingestion Progress Banner -->
+        <div class="ingest-banner hidden" id="ingestBanner">
+          <div class="ingest-banner-top">
+            <span class="spinner" id="ingestSpinner"></span>
+            <span class="ingest-stage" id="ingestStageText">Preparing...</span>
+          </div>
+          <div class="ingest-detail" id="ingestDetailText"></div>
+        </div>
+
+        <!-- Indexed Documents List -->
+        <div class="doc-list" id="docList">
+          <div class="empty-docs">No PDFs indexed yet.</div>
+        </div>
+      </section>
+
+      <!-- Pipeline Settings -->
+      <section class="sidebar-section settings-section">
+        <button class="settings-toggle" id="settingsToggle" type="button">
+          <span>Pipeline Parameters</span>
+          <svg class="chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </button>
+
+        <div class="settings-body" id="settingsBody">
+          <div class="field">
+            <label for="llmModelInput">LLM Model (Ollama)</label>
+            <input type="text" id="llmModelInput" value="llama3.2" list="ollamaModelsList" />
+            <datalist id="ollamaModelsList"></datalist>
+          </div>
+          <div class="field">
+            <label for="embedModelInput">Embedding Model</label>
+            <input type="text" id="embedModelInput" value="qwen3-embedding" list="ollamaModelsList" />
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="chunkSizeInput">Chunk Size</label>
+              <input type="number" id="chunkSizeInput" value="1000" min="200" max="4000" step="100" />
+            </div>
+            <div class="field">
+              <label for="chunkOverlapInput">Overlap</label>
+              <input type="number" id="chunkOverlapInput" value="200" min="0" max="1000" step="50" />
+            </div>
+          </div>
+          <div class="field">
+            <div class="field-label-row">
+              <label for="topKInput">Top-K Chunks</label>
+              <span class="mono-val" id="topKVal">5</span>
+            </div>
+            <input type="range" id="topKInput" min="1" max="12" value="5" />
+          </div>
+          <div class="field">
+            <div class="field-label-row">
+              <label for="tempInput">Temperature</label>
+              <span class="mono-val" id="tempVal">0.2</span>
+            </div>
+            <input type="range" id="tempInput" min="0" max="1" step="0.05" value="0.2" />
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Top Navigation Header -->
+      <header class="topbar">
+        <nav class="tab-nav" role="tablist">
+          <button class="tab-btn active" data-tab="chat" role="tab">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+            </svg>
+            RAG Chat
+          </button>
+          <button class="tab-btn" data-tab="pipeline" role="tab">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+              <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+              <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+              <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+            </svg>
+            Pipeline Visualizer
+          </button>
+          <button class="tab-btn" data-tab="inspector" role="tab">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <line x1="16" y1="13" x2="8" y2="13"></line>
+              <line x1="16" y1="17" x2="8" y2="17"></line>
+            </svg>
+            Document Inspector
+          </button>
+        </nav>
+
+        <div class="topbar-actions">
+          <div class="scope-picker">
+            <span class="scope-label">Scope:</span>
+            <select id="docFilterSelect" aria-label="Filter query by document">
+              <option value="">All Indexed Documents</option>
+            </select>
+          </div>
+          <button class="ghost-btn" id="clearChatBtn" title="Clear conversation">New Chat</button>
+        </div>
+      </header>
+
+      <!-- TAB 1: RAG Chat -->
+      <section class="tab-panel active" id="panel-chat">
+        <div class="chat-scroll" id="chatScroll">
+          <div class="chat-welcome" id="chatWelcome">
+            <div class="welcome-badge">SWE 307 · Retrieval-Augmented Generation</div>
+            <h1>Query your PDFs with grounded local AI.</h1>
+            <p class="welcome-sub">
+              Documents are parsed into structured Markdown with <strong>IBM Docling</strong>, chunked via
+              <strong>LangChain</strong>, embedded with <strong>Qwen3-Embedding</strong>, indexed in
+              <strong>ChromaDB</strong>, and answered by <strong>Ollama Llama 3.2</strong> with inline citations.
+            </p>
+            <div class="stack-pills">
+              <span class="stack-pill">IBM Docling</span>
+              <span class="stack-pill">LangChain Splitters</span>
+              <span class="stack-pill">qwen3-embedding</span>
+              <span class="stack-pill">ChromaDB (Cosine)</span>
+              <span class="stack-pill">Ollama · llama3.2</span>
+            </div>
+            <div class="starter-grid">
+              <button class="starter-card" data-prompt="What are the attendance and exam requirements described in the regulation?">
+                <span class="starter-title">Attendance &amp; Exams</span>
+                <span class="starter-desc">Summarize attendance rules and exam grading conditions.</span>
+              </button>
+              <button class="starter-card" data-prompt="What are the conditions for graduation and minimum GPA requirements?">
+                <span class="starter-title">Graduation &amp; GPA</span>
+                <span class="starter-desc">Check credit, GPA, and graduation eligibility criteria.</span>
+              </button>
+              <button class="starter-card" data-prompt="Explain the rules regarding course registration, add/drop, and excused absences.">
+                <span class="starter-title">Registration &amp; Excuses</span>
+                <span class="starter-desc">Find procedures for course enrollment and excuse petitions.</span>
+              </button>
+              <button class="starter-card" data-prompt="Yönetmelikte ders geçme notları ve bağıl değerlendirme nasıl tanımlanıyor?">
+                <span class="starter-title">Turkish Query Support</span>
+                <span class="starter-desc">Ask directly in Turkish about SAU regulations.</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="chat-messages" id="chatMessages"></div>
+        </div>
+
+        <form class="chat-composer" id="chatForm">
+          <div class="composer-box">
+            <textarea
+              id="chatInput"
+              rows="1"
+              placeholder="Ask a question about your indexed PDF documents..."
+              autocomplete="off"
+            ></textarea>
+            <button type="submit" class="send-btn" id="sendBtn" aria-label="Send message">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="22" y1="2" x2="11" y2="13"></line>
+                <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+              </svg>
+            </button>
+          </div>
+          <div class="composer-hint">
+            Press <kbd>Enter</kbd> to send · <kbd>Shift + Enter</kbd> for new line · Grounded citations from ChromaDB
+          </div>
+        </form>
+      </section>
+
+      <!-- TAB 2: Pipeline Visualizer -->
+      <section class="tab-panel" id="panel-pipeline">
+        <div class="pipeline-container">
+          <div class="panel-intro">
+            <h2>RAG Pipeline Architecture</h2>
+            <p>Live execution monitor mirroring the ingestion and retrieval architecture. Upload a PDF or ask a question to watch each stage activate in real time.</p>
+          </div>
+
+          <!-- Ingestion Row -->
+          <div class="flow-group">
+            <div class="flow-group-label">Ingestion Pipeline (Vectorization &amp; Indexing)</div>
+            <div class="flow-row">
+              <div class="flow-node" id="node-pdf">
+                <div class="node-tag">Input</div>
+                <div class="node-title">PDF Files</div>
+                <div class="node-meta">Uploaded documents</div>
+              </div>
+              <div class="flow-arrow">→</div>
+              <div class="flow-node" id="node-converting">
+                <div class="node-tag">Conversion</div>
+                <div class="node-title">IBM Docling</div>
+                <div class="node-meta">PDF → Markdown</div>
+              </div>
+              <div class="flow-arrow">→</div>
+              <div class="flow-node" id="node-chunking">
+                <div class="node-tag">Chunking</div>
+                <div class="node-title">LangChain</div>
+                <div class="node-meta">Header + Recursive</div>
+              </div>
+              <div class="flow-arrow">→</div>
+              <div class="flow-node" id="node-embedding">
+                <div class="node-tag">Embedding</div>
+                <div class="node-title">Qwen3-Embedding</div>
+                <div class="node-meta">Dense vectors</div>
+              </div>
+              <div class="flow-arrow">→</div>
+              <div class="flow-node node-db" id="node-indexing">
+                <div class="node-tag">VectorDB</div>
+                <div class="node-title">ChromaDB</div>
+                <div class="node-meta">Persistent Cosine Index</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Query Row -->
+          <div class="flow-group">
+            <div class="flow-group-label">Query &amp; Generation Pipeline (Retrieval-Augmented Response)</div>
+            <div class="flow-row">
+              <div class="flow-node" id="node-query-input">
+                <div class="node-tag">User</div>
+                <div class="node-title">Query</div>
+                <div class="node-meta">Natural language</div>
+              </div>
+              <div class="flow-arrow">→</div>
+              <div class="flow-node" id="node-query-embedding">
+                <div class="node-tag">Embedding</div>
+                <div class="node-title">Qwen3-Embedding</div>
+                <div class="node-meta">Query vector</div>
+              </div>
+              <div class="flow-arrow">→</div>
+              <div class="flow-node node-db" id="node-query-retrieval">
+                <div class="node-tag">VectorDB</div>
+                <div class="node-title">ChromaDB</div>
+                <div class="node-meta">Top-K similarity</div>
+              </div>
+              <div class="flow-arrow">→</div>
+              <div class="flow-node node-llm" id="node-query-generating">
+                <div class="node-tag">LLM</div>
+                <div class="node-title">Ollama · Llama 3.2</div>
+                <div class="node-meta">Grounded synthesis</div>
+              </div>
+              <div class="flow-arrow">→</div>
+              <div class="flow-node" id="node-query-response">
+                <div class="node-tag">Output</div>
+                <div class="node-title">Cited Answer</div>
+                <div class="node-meta">Streamed via SSE</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Activity Log -->
+          <div class="log-panel">
+            <div class="log-header">
+              <span>Pipeline Activity Log</span>
+              <button class="ghost-btn small" id="clearLogBtn">Clear</button>
+            </div>
+            <div class="log-body" id="pipelineLog">
+              <div class="log-empty">Waiting for ingestion or query events...</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: Document Inspector -->
+      <section class="tab-panel" id="panel-inspector">
+        <div class="inspector-container">
+          <div class="inspector-toolbar">
+            <div class="inspector-select-wrap">
+              <label for="inspectorDocSelect">Document:</label>
+              <select id="inspectorDocSelect">
+                <option value="">Select an indexed PDF...</option>
+              </select>
+            </div>
+            <div class="inspector-search-wrap">
+              <input type="text" id="chunkSearchInput" placeholder="Filter chunks by keyword or section..." />
+            </div>
+            <div class="inspector-stats" id="inspectorStats"></div>
+          </div>
+
+          <div class="inspector-split">
+            <div class="inspector-pane">
+              <div class="pane-header">
+                <span>IBM Docling Markdown Output</span>
+                <button class="ghost-btn small" id="copyMarkdownBtn">Copy Markdown</button>
+              </div>
+              <pre class="markdown-viewer" id="markdownViewer">Select a document to inspect its Docling-extracted Markdown.</pre>
+            </div>
+
+            <div class="inspector-pane">
+              <div class="pane-header">
+                <span>LangChain Chunks (<span id="visibleChunkCount">0</span>)</span>
+              </div>
+              <div class="chunks-list" id="chunksList">
+                <div class="log-empty">Select a document to inspect its stored chunks and metadata.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
